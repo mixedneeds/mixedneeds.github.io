@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player · Mixed Needs devices</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f4f3ef, #141413); --panel: light-dark(#ffffff, #1e1e1c);
+    --ink: light-dark(#1b1b19, #ecebe6); --muted: light-dark(#6c6b66, #9b9a94);
+    --line: light-dark(#e2e0da, #32312e); --chip: light-dark(#efeee9, #2a2a27);
+    --accent: light-dark(#2563d9, #6f9df2); --good: light-dark(#1d8a4b, #4cc27f);
+    --warn: light-dark(#b7771c, #e3aa4c); --bad: light-dark(#c4302b, #f0706a);
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 18px; flex-wrap: wrap;
+           border-bottom: 1px solid var(--line); background: var(--panel); }
+  h1 { font-size: 18px; margin: 0; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .grow { flex: 1; }
+  main { padding: 14px 18px 18px; display: grid; gap: 12px; max-width: 1500px; margin: 0 auto; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .cols { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; align-items: start; }
+  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 13px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .big { font-size: 22px; font-weight: 700; line-height: 1.15; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 8px; font-size: 14px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .kv span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--muted); vertical-align: 1px; }
+  .good { background: var(--good); } .warn { background: var(--warn); } .bad { background: var(--bad); }
+  .meter { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; margin-top: 6px; }
+  .meter i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  button { font: inherit; font-size: 14px; min-height: 36px; padding: 6px 12px; border-radius: 8px;
+           border: 1px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg { display: flex; flex-wrap: wrap; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 8px 8px 0; }
+  .label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  .card h2 + .label { margin-top: 0; }
+  .transport { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .transport button { min-width: 48px; font-size: 18px; }
+  .transport .play { min-width: 64px; }
+  .now { font-size: 17px; font-weight: 650; margin-bottom: 8px; }
+  #sounds { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  #sounds button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; min-height: 32px;
+                   background: transparent; border-bottom: 1px solid var(--line); padding: 6px 10px; }
+  #sounds button:last-child { border-bottom: 0; }
+  #sounds button.on { background: var(--accent); color: #fff; }
+  #events { max-height: 430px; overflow: auto; font-size: 14px; }
+  .ev { display: grid; grid-template-columns: 58px 1fr auto; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .ev .tag { font-size: 12px; color: var(--muted); padding-top: 1px; }
+  .ev .ago { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .ev.fresh span:nth-child(2) { color: var(--accent); font-weight: 650; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  #log { font: 12px/1.5 ui-monospace, Menlo, monospace; height: 260px; overflow: auto; white-space: pre-wrap;
+         background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-top: 8px; }
+  input { font: inherit; font-size: 14px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line);
+          background: var(--panel); color: var(--ink); }
+  #busy { color: var(--accent); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><a href="../" style="color:inherit;text-decoration:none;font-weight:400;opacity:.6">Devices /</a> Player</h1>
+  <span class="sub" id="link">connecting…</span>
+  <span id="busy"></span>
+  <span class="grow"></span>
+  <button id="bleBtn" class="primary">Connect over Bluetooth</button>
+</header>
+
+<main>
+  <section class="tiles">
+    <div class="card">
+      <h2>Board</h2>
+      <div class="big" id="board">—</div>
+      <div class="kv">
+        <span>Control link</span><span id="via">—</span>
+        <span>Sample rate</span><span id="rate">—</span>
+        <span>BOOT button</span><span>tap ⏯ · double ⏭ · hold ⏮</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Headphones</h2>
+      <div class="big" id="headset">—</div>
+      <div class="kv">
+        <span>State</span><span id="hpstate">—</span>
+        <span>Volume</span><span id="hpvol">—</span>
+      </div>
+      <div class="meter"><i id="volbar"></i></div>
+    </div>
+    <div class="card">
+      <h2>Audio</h2>
+      <div class="big" id="codec">—</div>
+      <div class="kv">
+        <span>Bitrate</span><span id="bitrate">—</span>
+        <span>LDAC setting</span><span id="ldacq">—</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Link health</h2>
+      <div class="big" id="health">—</div>
+      <div class="kv">
+        <span>Packets / s</span><span id="txr">—</span>
+        <span>Flushed · send fails</span><span id="lost">—</span>
+        <span>Link quality</span><span id="lq">—</span>
+        <span>Buffer ready</span><span id="slots">—</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div class="card">
+      <h2>Play</h2>
+      <div class="now" id="now">—</div>
+      <div class="transport">
+        <button data-keys="0" title="Previous sound" aria-label="Previous sound">⏮</button>
+        <button data-keys="S" class="play" id="playBtn" title="Play / pause" aria-label="Play or pause">⏯</button>
+        <button data-keys="9" title="Next sound" aria-label="Next sound">⏭</button>
+        <span class="grow"></span>
+        <span class="sub">volume</span>
+        <button data-keys="]" title="Volume down" aria-label="Volume down">−</button>
+        <button data-keys="[" title="Volume up" aria-label="Volume up">+</button>
+      </div>
+      <div id="sounds"></div>
+    </div>
+
+    <div class="card">
+      <h2>Quality and connection</h2>
+      <div class="label">Codec (reconnects, about 10 s)</div>
+      <div class="seg" id="cmp">
+        <button data-target="LDAC">LDAC</button><button data-target="AAC">AAC</button><button data-target="SBC">SBC</button>
+      </div>
+      <div class="label">LDAC bitrate (kbps)</div>
+      <div class="seg" id="ldac">
+        <button data-q="auto">Adaptive</button><button data-q="990">990</button><button data-q="660">660</button><button data-q="330">330</button>
+      </div>
+      <div class="label">Headset link</div>
+      <div class="row">
+        <button data-keys="c">Connect</button>
+        <button data-keys="d">Disconnect</button>
+        <button data-keys="dc" data-gap="4">Reconnect</button>
+        <button id="pairBtn">Pair new…</button>
+      </div>
+      <div class="row" id="pairConfirm" hidden style="margin-top:6px;align-items:center">
+        <span class="sub">Put the new headphones in pairing mode, then:</span>
+        <button data-keys="p" class="primary" id="pairYes">Pair</button>
+        <button id="pairNo">Cancel</button>
+      </div>
+      <div class="label">Pipeline</div>
+      <div class="row">
+        <button data-keys="k">44.1 ⇄ 48 kHz</button>
+        <button data-keys="R">Refresh stats</button>
+      </div>
+      <div class="label">Codecs offered</div>
+      <div class="row" id="codecs"></div>
+    </div>
+
+    <div class="card">
+      <h2>Events</h2>
+      <div id="events"></div>
+      <div class="note">Headphone and board buttons, volume, the headset pausing or switching devices, link drops and LDAC rate changes.</div>
+    </div>
+  </section>
+
+  <details class="card">
+    <summary>Console</summary>
+    <div class="row" style="margin-top:8px;align-items:center">
+      <label class="sub"><input type="checkbox" id="follow" checked> follow</label>
+      <input id="filter" placeholder="filter">
+      <span class="grow"></span>
+      <input id="send" placeholder="send keys" maxlength="16" style="width:120px">
+    </div>
+    <div id="log"></div>
+  </details>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+// State comes only from parsing console lines, whether they arrive from the USB
+// server or straight from the board over Bluetooth, so both modes behave alike.
+function blankState() {
+  return {connected: false, headset: null, playing: false, codec: null, bitrate: null, codecs: {},
+          settings: {}, stats: {}, slots: {}, sounds: {}, sound: null, paused: false,
+          hp_volume: null, events: [], bt_name: null};
+}
+let st = blankState();
+const lines = [];
+let lastTx = null, lastT = null, txRate = null, busy = false;
+
+const EVENTS = [
+  [/\[peer\] headset sent SUSPEND/, 'link', 'headset paused the stream (switched device?)'],
+  [/\[peer\] headset sent START/, 'link', 'headset resumed the stream'],
+  [/\[peer\] headset sent CLOSE/, 'link', 'headset closed the stream'],
+  [/\[peer\] headset sent ABORT/, 'link', 'headset aborted the stream'],
+  [/\[peer\] headset sent (\w+)/, 'link', 'headset sent $1'],
+  [/^Stream started\./, 'link', 'stream running'],
+  [/^Stream paused\./, 'link', 'stream paused'],
+  [/Auto-restarting stream/, 'link', 'board asks to resume'],
+  [/ACL disconnected: .*reason 0x(\w+) \(([^)]*)\)/, 'link', 'link dropped: $2'],
+  [/Signaling connection released/, 'link', 'headset disconnected'],
+  [/AVDTP source signaling connection established/, 'link', 'headset connected'],
+  [/connect retry (\d+)\/8/, 'link', 'calling headset ($1/8)'],
+  [/\[ldac\] adaptive (\d+) -> (\d+) kbps \((.+)\)/, 'LDAC', '$1 → $2 kbps: $3'],
+  [/\[button\] (.+)/, 'board', 'BOOT button: $1'],
+  [/\[media\] (PLAY|PAUSE|STOP) -> (\w+)/, 'control', '$1 → $2'],
+  [/\[media\] (NEXT|PREVIOUS)/, 'control', '$1'],
+];
+
+function addEvent(tag, text, t) { st.events = [{t, tag, text}, ...st.events].slice(0, 40); }
+
+function parseLine(line, t) {
+  const s = st;
+  let m;
+  if ((m = line.match(/Connected:\s+(.+?)\s+\((\w[\w ]*)\)/)))
+    Object.assign(s, {connected: true, headset: m[1].trim(), playing: m[2] === 'playing'});
+  else if (line.includes('Not connected'))
+    Object.assign(s, {connected: false, playing: false, codec: null, bitrate: null});
+  if ((m = line.match(/^\s{8,}(LDAC|AAC-ELD|AAC|SBC|LHDC\S*)\s+(\d+)\s*kbps/))) { s.codec = m[1]; s.bitrate = +m[2]; }
+  else if ((m = line.match(/^\s{8,}(SBC|AAC|LDAC|AAC-ELD|LHDC\S*)\s*$/))) { s.codec = m[1]; s.bitrate = null; }
+  if ((m = line.match(/\[ldac\] adaptive \d+ -> (\d+) kbps/))) {
+    if (s.codec === 'LDAC') s.bitrate = +m[1];
+    if (s.settings.q) s.settings.q.value = `adaptive, now ${m[1]} kbps`;
+  }
+  if ((m = line.match(/^\s+(?:Codecs\s+)?([5678])\s+(AAC-ELD|LHDC V5|LDAC|AAC)\b.*?\.+\s*(ON|off)/)))
+    s.codecs[m[1]] = {name: m[2], on: m[3] === 'ON'};
+  if ((m = line.match(/^\s+(?:Settings\s+)?([wzubkqe])\s+(.+?)\s\.+\s*(.+)$/)))
+    s.settings[m[1]] = {name: m[2].trim(), value: m[3].trim()};
+  if ((m = line.match(/send_fails (\d+)/))) s.stats.send_fails = +m[1];
+  if ((m = line.match(/tx_pkts (\d+) tx_stall_drops (\d+) usb_slot_drops (\d+)/))) {
+    s.stats.tx_pkts = +m[1]; s.stats.slot_drops = +m[3];
+    if (lastTx != null && t > lastT + 0.5 && +m[1] >= lastTx) txRate = Math.round((+m[1] - lastTx) / (t - lastT));
+    if (lastT == null || t > lastT + 0.5) { lastTx = +m[1]; lastT = t; }
+  }
+  if ((m = line.match(/autoflush (\d+), eflush (\d+), cflush (\d+)/))) s.stats.flushes = +m[1] + +m[2] + +m[3];
+  if ((m = line.match(/\[slots\] ready (\d+) free (\d+) of (\d+)/))) s.slots = {ready: +m[1], total: +m[3]};
+  if ((m = line.match(/link quality (\d+)\/255/))) s.stats.link_quality = +m[1];
+  if ((m = line.match(/\[tone\] ([* ])(\d+): (.+)$/))) { s.sounds[m[2]] = m[3].trim(); if (m[1] === '*') s.sound = +m[2]; }
+  if ((m = line.match(/\[tone\] sound (\d+): (.+)$/))) s.sound = +m[1];
+  if ((m = line.match(/\[media\] state (\w+)/))) s.paused = m[1] === 'paused';
+  if ((m = line.match(/\[media\] .*-> (paused|playing)/))) s.paused = m[1] === 'paused';
+  if ((m = line.match(/Absolute Volume (\d+) %/))) {
+    const v = +m[1];
+    if (s.hp_volume != null && v !== s.hp_volume) addEvent('control', `volume ${v} %`, t);
+    s.hp_volume = v;
+  }
+  if ((m = line.match(/BT name: (.+)/))) s.bt_name = m[1].trim();
+  for (const [re, tag, label] of EVENTS) {
+    if (re.test(line)) { addEvent(tag, line.replace(new RegExp('^.*?' + re.source + '.*$'), label), t); break; }
+  }
+}
+
+function ingest(text, t, quiet) {
+  parseLine(text, t);
+  if (!quiet && text.trim()) { lines.push(text); if (lines.length > 3000) lines.splice(0, 1000); }
+}
+
+// ---- transports ----
+const SVC = 'c6a20001-3f1e-4b8a-9e55-5b3c2a7d9e01';
+const RXC = 'c6a20002-3f1e-4b8a-9e55-5b3c2a7d9e01';
+const TXC = 'c6a20003-3f1e-4b8a-9e55-5b3c2a7d9e01';
+let ble = null, quietUntil = 0, since = 0, viaText = 'none', hasServer = location.protocol !== 'https:';
+
+async function key(keys, gap) {
+  gap = gap || 0.3;
+  if (ble) {
+    quietUntil = 0;
+    lines.push(`> '${keys}'`);
+    for (const ch of keys) {
+      try { await ble.rx.writeValueWithoutResponse(new TextEncoder().encode(ch)); } catch (e) {}
+      await sleep(gap * 1000);
+    }
+    return;
+  }
+  if (!hasServer) { $('link').textContent = 'press Connect over Bluetooth first'; return; }
+  try {
+    await fetch('/api/key', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({keys, gap})});
+  } catch (e) { $('link').textContent = 'not connected: press Connect over Bluetooth'; }
+}
+
+let bleBuf = '';
+function onBleText(text) {
+  bleBuf += text;
+  const now = Date.now() / 1000;
+  let i;
+  while ((i = bleBuf.indexOf('\n')) >= 0) {
+    const line = bleBuf.slice(0, i).replace(/\r$/, '');
+    bleBuf = bleBuf.slice(i + 1);
+    ingest(line, now, Date.now() <= quietUntil);
+  }
+}
+
+async function bleConnect() {
+  if (!navigator.bluetooth) {
+    $('link').textContent = 'no Web Bluetooth here: use Chrome or Edge (Bluefy on iPhone)';
+    return;
+  }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({filters: [{services: [SVC]}], optionalServices: [SVC]});
+    $('link').textContent = `connecting to ${dev.name}…`;
+    const gatt = await dev.gatt.connect();
+    const svc = await gatt.getPrimaryService(SVC);
+    const rx = await svc.getCharacteristic(RXC);
+    const tx = await svc.getCharacteristic(TXC);
+    const dec = new TextDecoder();
+    tx.addEventListener('characteristicvaluechanged', e => onBleText(dec.decode(e.target.value)));
+    await tx.startNotifications();
+    st = blankState(); st.bt_name = dev.name;
+    ble = {dev, rx}; viaText = 'Bluetooth';
+    $('bleBtn').textContent = 'Disconnect Bluetooth';
+    dev.addEventListener('gattserverdisconnected', () => {
+      ble = null; viaText = 'none'; $('bleBtn').textContent = 'Connect over Bluetooth';
+    });
+    quietUntil = Date.now() + 3000;
+    await key('\r', 0.5); await key('O', 0.3); await key('R', 0.3);
+    blePoll();
+  } catch (e) { $('link').textContent = `Bluetooth: ${e.message}`; }
+}
+async function blePoll() {
+  let n = 0;
+  while (ble) {
+    await sleep(4000);
+    if (!ble || busy) continue;
+    quietUntil = Date.now() + 2500;
+    try { await ble.rx.writeValueWithoutResponse(new TextEncoder().encode(n++ % 3 ? 'R' : '\r')); } catch (e) {}
+  }
+}
+
+async function pollServer() {
+  if (ble || !hasServer) return;
+  try {
+    const r = await (await fetch(`/api/state?since=${since}`)).json();
+    for (const l of r.log) ingest(l.text, l.t, l.quiet);
+    if (r.log.length) since = r.log[r.log.length - 1].seq;
+    viaText = r.state.serial.startsWith("/dev/") ? "USB" : "none";
+    if (r.state.bt_name) st.bt_name = r.state.bt_name;
+    if (r.state.hp_volume != null && st.hp_volume == null) st.hp_volume = r.state.hp_volume;
+  } catch (e) { viaText = 'none'; }
+}
+
+// ---- controls ----
+$('bleBtn').addEventListener('click', () => { if (ble) ble.dev.gatt.disconnect(); else bleConnect(); });
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-keys]');
+  if (!b || busy) return;
+  if (b.id === 'pairYes') $('pairConfirm').hidden = true;
+  await key(b.dataset.keys, parseFloat(b.dataset.gap || '0.3'));
+});
+$('pairBtn').addEventListener('click', () => { $('pairConfirm').hidden = false; });
+$('pairNo').addEventListener('click', () => { $('pairConfirm').hidden = true; });
+
+// codec comparison: flip switches 7 (LDAC) and 8 (AAC), then reconnect
+$('cmp').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-target]');
+  if (!b || busy) return;
+  const want = {LDAC: {7: true}, AAC: {7: false, 8: true}, SBC: {7: false, 8: false}}[b.dataset.target];
+  busy = true; $('busy').textContent = `switching to ${b.dataset.target}…`;
+  let keys = '';
+  for (const [k, on] of Object.entries(want)) { const c = st.codecs[k]; if (c && c.on !== on) keys += k; }
+  if (keys) await key(keys, 0.6);
+  await key('dc', 4);
+  setTimeout(() => { busy = false; $('busy').textContent = ''; key('\r'); }, 9000);
+});
+
+function ldacSetting() {
+  const v = (st.settings.q || {}).value || '';
+  return v.startsWith('adaptive') ? 'auto' : String(parseInt(v.match(/\d+/)));
+}
+// the firmware cycles adaptive -> 990 -> 660 -> 330 on 'q'; press it until it lands
+$('ldac').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-q]');
+  if (!b) return;
+  const order = ['auto', '990', '660', '330'];
+  const i = order.indexOf(ldacSetting()), j = order.indexOf(b.dataset.q);
+  if (i < 0 || i === j) return;
+  await key('q'.repeat((j - i + 4) % 4), 0.4);
+  setTimeout(() => key('\r'), 1200);
+});
+
+$('sounds').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-sound]');
+  if (!b || st.sound == null) return;
+  const n = Object.keys(st.sounds).length, i = +b.dataset.sound;
+  const fwd = (i - st.sound + n) % n, back = (st.sound - i + n) % n;
+  const keys = fwd <= back ? '9'.repeat(fwd) : '0'.repeat(back);
+  if (keys) await key(keys, 0.12);
+});
+
+$('send').addEventListener('keydown', async e => {
+  if (e.key === 'Enter' && e.target.value) { await key(e.target.value); e.target.value = ''; }
+});
+$('filter').addEventListener('input', renderLog);
+
+// ---- render ----
+let soundsKey = '';
+function renderSounds() {
+  const ids = Object.keys(st.sounds).map(Number).sort((a, b) => a - b);
+  const k = ids.map(i => st.sounds[i]).join('|') + '#' + st.sound;
+  if (k === soundsKey) return;
+  soundsKey = k;
+  $('sounds').innerHTML = ids.length
+    ? ids.map(i => `<button data-sound="${i}" class="${i === st.sound ? 'on' : ''}">${esc(st.sounds[i])}</button>`).join('')
+    : '<div class="note" style="padding:8px">reading the sound list…</div>';
+  const on = $('sounds').querySelector('.on');
+  if (on) on.scrollIntoView({block: 'nearest'});
+}
+
+function ago(t) {
+  const a = Math.max(0, Math.round(Date.now() / 1000 - t));
+  return a < 60 ? `${a} s` : a < 3600 ? `${Math.round(a / 60)} min` : `${Math.round(a / 3600)} h`;
+}
+
+function render() {
+  const s = st, x = s.stats;
+  $('link').textContent = viaText === 'none'
+    ? (hasServer ? 'no board on USB: press Connect over Bluetooth' : 'press Connect over Bluetooth')
+    : `connected over ${viaText}`;
+  $('board').textContent = s.bt_name || 'Mixed Needs player';
+  $('via').textContent = viaText;
+  $('rate').textContent = (s.settings.k || {}).value || '—';
+  $('headset').textContent = s.headset || (s.connected ? 'connected' : 'not connected');
+  $('hpstate').innerHTML = s.connected
+    ? `<span class="dot ${s.paused ? 'warn' : 'good'}"></span>${s.paused ? 'paused' : 'playing'}`
+    : '<span class="dot bad"></span>not connected';
+  $('hpvol').textContent = s.hp_volume != null ? `${s.hp_volume} %` : '—';
+  $('volbar').style.width = `${s.hp_volume ?? 0}%`;
+  $('codec').textContent = s.connected ? (s.codec || '—') : '—';
+  $('bitrate').textContent = s.connected && s.bitrate ? `${s.bitrate} kbps` : '—';
+  $('ldacq').textContent = (s.settings.q || {}).value || '—';
+  const healthy = (x.link_quality ?? 255) > 200;
+  $('health').innerHTML = !s.connected ? '—'
+    : `<span class="dot ${healthy ? 'good' : 'warn'}"></span>${healthy ? 'clean' : 'struggling'}`;
+  $('txr').textContent = s.connected && txRate != null ? txRate : '—';
+  $('lost').textContent = x.flushes != null ? `${x.flushes} · ${x.send_fails ?? 0}` : '—';
+  $('lq').textContent = x.link_quality != null ? `${x.link_quality} / 255` : '—';
+  $('slots').textContent = s.slots.total ? `${s.slots.ready} of ${s.slots.total}` : '—';
+  $('now').textContent = s.sound != null && s.sounds[s.sound] ? s.sounds[s.sound] : '—';
+  $('playBtn').textContent = s.paused ? '▶' : '⏸';
+  renderSounds();
+  const codecOn = s.connected ? s.codec : null;
+  for (const b of $('cmp').children) b.classList.toggle('on', b.dataset.target === codecOn);
+  const q = ldacSetting();
+  for (const b of $('ldac').children) b.classList.toggle('on', b.dataset.q === q);
+  $('codecs').innerHTML = ['5', '6', '7', '8'].filter(k => s.codecs[k]).map(k =>
+    `<button data-keys="${k}" class="${s.codecs[k].on ? 'on' : ''}">${esc(s.codecs[k].name)}</button>`).join('')
+    + '<button disabled>SBC always</button>';
+  const now = Date.now() / 1000;
+  $('events').innerHTML = s.events.length ? s.events.map(e =>
+    `<div class="ev ${now - e.t < 5 ? 'fresh' : ''}"><span class="tag">${esc(e.tag)}</span><span>${esc(e.text)}</span><span class="ago">${ago(e.t)}</span></div>`).join('')
+    : '<div class="note">nothing yet</div>';
+}
+
+function renderLog() {
+  const f = $('filter').value.toLowerCase();
+  const shown = f ? lines.filter(l => l.toLowerCase().includes(f)) : lines;
+  $('log').textContent = shown.slice(-600).join('\n');
+  if ($('follow').checked) $('log').scrollTop = $('log').scrollHeight;
+}
+
+async function loop() {
+  await pollServer();
+  render();
+  if (document.querySelector('details').open) renderLog();
+  setTimeout(loop, 1000);
+}
+loop();
+}
+</script>
+</body>
+</html>
