@@ -434,7 +434,7 @@ function render() {
   $('link').textContent = viaText === 'none'
     ? (hasServer ? 'no board on USB: press Connect over Bluetooth' : 'press Connect over Bluetooth')
     : `connected over ${viaText}`;
-  $('board').textContent = s.bt_name || 'Mixed Needs player';
+  $('board').textContent = s.bt_name || 'Mixed Needs Player';
   $('via').textContent = viaText;
   $('rate').textContent = (s.settings.k || {}).value || '—';
   $('headset').textContent = s.headset || (s.connected ? 'connected' : 'not connected');
