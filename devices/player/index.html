@@ -150,7 +150,7 @@
       <div class="seg" id="ldac">
         <button data-q="auto">Adaptive</button><button data-q="990">990</button><button data-q="660">660</button><button data-q="330">330</button>
       </div>
-      <div class="label">Speakers (two saved slots)</div>
+      <div class="label">Speakers (six saved slots) · hold BOOT 3 s to pair without the page</div>
       <div id="spk"></div>
       <div class="row" style="margin-top:6px">
         <button data-keys="d">Disconnect</button>
@@ -275,7 +275,7 @@ function parseLine(line, t) {
     if (lastT == null || t > lastT + 0.5) { lastTx = +m[1]; lastT = t; }
   }
   if ((m = line.match(/autoflush (\d+), eflush (\d+), cflush (\d+)/))) s.stats.flushes = +m[1] + +m[2] + +m[3];
-  if ((m = line.match(/^slot ([12])( \*|  ) (.+)$/))) {
+  if ((m = line.match(/^slot ([1-6])( \*|  ) (.+)$/))) {
     s.spk = s.spk || {};
     s.spk[m[1]] = {name: m[3].startsWith('(empty') ? null : m[3].trim(), cur: m[2] === ' *'};
     if (m[2] === ' *') for (const k in s.spk) if (k !== m[1]) s.spk[k].cur = false;
@@ -410,24 +410,36 @@ function askPair(slot) {
 }
 $('pairYes').addEventListener('click', async () => {
   $('pairConfirm').hidden = true;
-  await key(String(pairSlot), 1.5); await key('p', 0.3);
+  await key('j' + pairSlot, 0.5); await sleep(1000); await key('p', 0.3);
   setTimeout(() => key('l', 0.3), 25000);
 });
 $('pairNo').addEventListener('click', () => { $('pairConfirm').hidden = true; });
 $('spk').addEventListener('click', e => {
+  const f = e.target.closest('button[data-forget]');
+  if (f) {
+    const n = +f.dataset.forget, nm = st.spk && st.spk[n] && st.spk[n].name;
+    if (confirm(`Forget ${nm || 'slot ' + n}? You'll have to pair it again to use it.`)) key('!@#$%^'[n - 1], 0.3);
+    return;
+  }
   const b = e.target.closest('button[data-pair]');
   if (b) askPair(+b.dataset.pair);
 });
 function renderSpk() {
   const sp = st.spk || {};
-  $('spk').innerHTML = [1, 2].map(n => {
+  const n6 = [1, 2, 3, 4, 5, 6].filter(n => n <= 2 || sp[n]);
+  let shownEmpty = false;
+  $('spk').innerHTML = n6.filter(n => {      /* saved ones, plus one empty slot to pair into */
+    if (sp[n] && sp[n].name) return true;
+    if (shownEmpty) return false;
+    return (shownEmpty = true);
+  }).map(n => {
     const d = sp[n] || {};
     const live = d.cur && st.connected;
     const name = d.name ? esc(d.name) : '<span class="sub">empty</span>';
     const btns = d.name
       ? (live ? '<span class="sub">playing here</span>'
-              : `<button data-keys="${n}" data-relist="12" class="primary">Connect</button>`) +
-        ` <button data-pair="${n}">Replace…</button>`
+              : `<button data-keys="j${n}" data-relist="12" class="primary">Connect</button>`) +
+        ` <button data-pair="${n}">Replace…</button> <button data-forget="${n}">Forget</button>`
       : `<button data-pair="${n}">Pair new…</button>`;
     return `<div class="row" style="align-items:center;justify-content:space-between;margin:4px 0">
       <span>${n}. ${name}${d.cur ? ' <span class="sub">· current</span>' : ''}</span><span>${btns}</span></div>`;
