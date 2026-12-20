@@ -150,22 +150,23 @@
       <div class="seg" id="ldac">
         <button data-q="auto">Adaptive</button><button data-q="990">990</button><button data-q="660">660</button><button data-q="330">330</button>
       </div>
-      <div class="label">Headset link</div>
-      <div class="row">
-        <button data-keys="c">Connect</button>
+      <div class="label">Speakers (two saved slots)</div>
+      <div id="spk"></div>
+      <div class="row" style="margin-top:6px">
         <button data-keys="d">Disconnect</button>
         <button data-keys="dc" data-gap="4">Reconnect</button>
-        <button id="pairBtn">Pair new…</button>
+        <button data-keys="l">Refresh list</button>
       </div>
       <div class="row" id="pairConfirm" hidden style="margin-top:6px;align-items:center">
-        <span class="sub">Put the new headphones in pairing mode, then:</span>
-        <button data-keys="p" class="primary" id="pairYes">Pair</button>
+        <span class="sub" id="pairText"></span>
+        <button class="primary" id="pairYes">Pair</button>
         <button id="pairNo">Cancel</button>
       </div>
       <div class="label">Pipeline</div>
       <div class="row">
         <button data-keys="k">44.1 ⇄ 48 kHz</button>
         <button data-keys="R">Refresh stats</button>
+        <button data-keys="Z" title="SSD1306 128x64 → 128x32 → SH1106">OLED panel type</button>
       </div>
       <div class="label">Codecs offered</div>
       <div class="row" id="codecs"></div>
@@ -274,6 +275,11 @@ function parseLine(line, t) {
     if (lastT == null || t > lastT + 0.5) { lastTx = +m[1]; lastT = t; }
   }
   if ((m = line.match(/autoflush (\d+), eflush (\d+), cflush (\d+)/))) s.stats.flushes = +m[1] + +m[2] + +m[3];
+  if ((m = line.match(/^slot ([12])( \*|  ) (.+)$/))) {
+    s.spk = s.spk || {};
+    s.spk[m[1]] = {name: m[3].startsWith('(empty') ? null : m[3].trim(), cur: m[2] === ' *'};
+    if (m[2] === ' *') for (const k in s.spk) if (k !== m[1]) s.spk[k].cur = false;
+  }
   if ((m = line.match(/\[slots\] ready (\d+) free (\d+) of (\d+)/))) s.slots = {ready: +m[1], total: +m[3]};
   if ((m = line.match(/link quality (\d+)\/255/))) s.stats.link_quality = +m[1];
   if ((m = line.match(/\[tone\] ([* ])(\d+): (.+)$/))) { s.sounds[m[2]] = m[3].trim(); if (m[1] === '*') s.sound = +m[2]; }
@@ -359,7 +365,7 @@ async function bleConnect() {
       ble = null; viaText = 'none'; $('bleBtn').textContent = 'Connect over Bluetooth';
     });
     quietUntil = Date.now() + 3000;
-    await key('\r', 0.5); await key('O', 0.3); await key('R', 0.3);
+    await key('\r', 0.5); await key('O', 0.3); await key('R', 0.3); await key('l', 0.3);
     blePoll();
   } catch (e) { $('link').textContent = `Bluetooth: ${e.message}`; }
 }
@@ -391,11 +397,42 @@ $('bleBtn').addEventListener('click', () => { if (ble) ble.dev.gatt.disconnect()
 document.addEventListener('click', async e => {
   const b = e.target.closest('button[data-keys]');
   if (!b || busy) return;
-  if (b.id === 'pairYes') $('pairConfirm').hidden = true;
   await key(b.dataset.keys, parseFloat(b.dataset.gap || '0.3'));
+  if (b.dataset.relist) setTimeout(() => key('l', 0.3), +b.dataset.relist * 1000);
 });
-$('pairBtn').addEventListener('click', () => { $('pairConfirm').hidden = false; });
+let pairSlot = 0;
+function askPair(slot) {
+  pairSlot = slot;
+  const old = st.spk && st.spk[slot] && st.spk[slot].name;
+  $('pairText').textContent = `Put the new speaker in pairing mode, then pair it into slot ${slot}` +
+    (old ? ` (replaces ${old}):` : ':');
+  $('pairConfirm').hidden = false;
+}
+$('pairYes').addEventListener('click', async () => {
+  $('pairConfirm').hidden = true;
+  await key(String(pairSlot), 1.5); await key('p', 0.3);
+  setTimeout(() => key('l', 0.3), 25000);
+});
 $('pairNo').addEventListener('click', () => { $('pairConfirm').hidden = true; });
+$('spk').addEventListener('click', e => {
+  const b = e.target.closest('button[data-pair]');
+  if (b) askPair(+b.dataset.pair);
+});
+function renderSpk() {
+  const sp = st.spk || {};
+  $('spk').innerHTML = [1, 2].map(n => {
+    const d = sp[n] || {};
+    const live = d.cur && st.connected;
+    const name = d.name ? esc(d.name) : '<span class="sub">empty</span>';
+    const btns = d.name
+      ? (live ? '<span class="sub">playing here</span>'
+              : `<button data-keys="${n}" data-relist="12" class="primary">Connect</button>`) +
+        ` <button data-pair="${n}">Replace…</button>`
+      : `<button data-pair="${n}">Pair new…</button>`;
+    return `<div class="row" style="align-items:center;justify-content:space-between;margin:4px 0">
+      <span>${n}. ${name}${d.cur ? ' <span class="sub">· current</span>' : ''}</span><span>${btns}</span></div>`;
+  }).join('');
+}
 
 // codec comparison: flip switches 7 (LDAC) and 8 (AAC), then reconnect
 $('cmp').addEventListener('click', async e => {
@@ -458,7 +495,9 @@ function ago(t) {
   return a < 60 ? `${a} s` : a < 3600 ? `${Math.round(a / 60)} min` : `${Math.round(a / 3600)} h`;
 }
 
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function render() {
+  renderSpk();
   const s = st, x = s.stats;
   $('link').textContent = viaText === 'none'
     ? (hasServer ? 'no board on USB: press Connect over Bluetooth' : 'press Connect over Bluetooth')
