@@ -89,6 +89,8 @@
       <div class="big" id="board">—</div>
       <div class="kv">
         <span>Control link</span><span id="via">—</span>
+        <span>Battery</span><span id="batt">—</span>
+        <span>Charging</span><span id="charge">—</span>
         <span>Sample rate</span><span id="rate">—</span>
         <span>BOOT button</span><span>tap ⏯ · double ⏭ · hold ⏮</span>
       </div>
@@ -177,6 +179,24 @@
   </section>
 
   <details class="card">
+    <summary>Audio cues</summary>
+    <div class="label">How much the player says</div>
+    <div class="seg">
+      <button data-keys="L0" data-gap="0.15">Off</button><button data-keys="L1" data-gap="0.15">Tones</button><button data-keys="L2" data-gap="0.15">Tones + speech</button><button data-keys="L3" data-gap="0.15">Bench</button>
+    </div>
+    <div class="label">Try a cue</div>
+    <div class="row">
+      <button data-keys="Ls" data-gap="0.15" class="primary">Status report</button>
+      <button data-keys="Lp" data-gap="0.15">Play</button><button data-keys="Ln" data-gap="0.15">Next</button><button data-keys="Lb" data-gap="0.15">Previous</button><button data-keys="Lr" data-gap="0.15">Refused</button>
+      <button data-keys="Lv" data-gap="0.15">Volume sweep</button><button data-keys="Lc" data-gap="0.15">Connected</button>
+      <button data-keys="Lg" data-gap="0.15">Pairing</button><button data-keys="Lf" data-gap="0.15">Pairing failed</button>
+      <button data-keys="Lw" data-gap="0.15">Weak signal</button><button data-keys="Ll" data-gap="0.15">Battery low</button><button data-keys="Lh" data-gap="0.15">Headphone battery low</button><button data-keys="Lo" data-gap="0.15">Power off</button>
+      <button data-keys="L-" data-gap="0.15">Cues −3 dB</button><button data-keys="L+" data-gap="0.15">Cues +3 dB</button>
+    </div>
+    <div class="note">Cues play over the sound and duck it under speech. Real events (buttons, volume, connect, LDAC rate, batteries) fire them by themselves. See docs/audio-cues.md.</div>
+  </details>
+
+  <details class="card">
     <summary>Console</summary>
     <div class="row" style="margin-top:8px;align-items:center">
       <label class="sub"><input type="checkbox" id="follow" checked> follow</label>
@@ -199,13 +219,17 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;',
 function blankState() {
   return {connected: false, headset: null, playing: false, codec: null, bitrate: null, codecs: {},
           settings: {}, stats: {}, slots: {}, sounds: {}, sound: null, paused: false,
-          hp_volume: null, events: [], bt_name: null};
+          hp_volume: null, events: [], bt_name: null, batt: null};
 }
 let st = blankState();
 const lines = [];
 let lastTx = null, lastT = null, txRate = null, busy = false;
 
 const EVENTS = [
+  [/\[cue\] status: (.+)/, 'cue', 'status: $1'],
+  [/\[cue\] level (\d)/, 'cue', 'level $1'],
+  [/\[cue\] fuel gauge (.+)/, 'cue', 'fuel gauge $1'],
+  [/\[cue\] bank: (.+)/, 'cue', 'bank: $1'],
   [/\[peer\] headset sent SUSPEND/, 'link', 'headset paused the stream (switched device?)'],
   [/\[peer\] headset sent START/, 'link', 'headset resumed the stream'],
   [/\[peer\] headset sent CLOSE/, 'link', 'headset closed the stream'],
@@ -262,6 +286,11 @@ function parseLine(line, t) {
     s.hp_volume = v;
   }
   if ((m = line.match(/BT name: (.+)/))) s.bt_name = m[1].trim();
+  if ((m = line.match(/\[batt\] ([\d.]+) V ([\d.]+) % ([+-][\d.]+) %\/h (.+)$/))) {
+    const st = m[4].trim();
+    if (s.batt && s.batt.state !== st) addEvent('board', `battery ${st}`, t);
+    s.batt = {v: +m[1], pct: +m[2], rate: +m[3], state: st};
+  }
   for (const [re, tag, label] of EVENTS) {
     if (re.test(line)) { addEvent(tag, line.replace(new RegExp('^.*?' + re.source + '.*$'), label), t); break; }
   }
@@ -437,6 +466,12 @@ function render() {
   $('board').textContent = s.bt_name || 'Mixed Needs Player';
   $('via').textContent = viaText;
   $('rate').textContent = (s.settings.k || {}).value || '—';
+  const bt = s.batt;
+  $('batt').textContent = !bt ? '—' : bt.state === 'no battery' ? 'none' : `${Math.round(bt.pct)} % · ${bt.v.toFixed(2)} V`;
+  $('charge').innerHTML = !bt || bt.state === 'no battery' ? '—'
+    : bt.state === 'charging' ? `<span class="dot good"></span>yes, ${bt.rate.toFixed(0)} %/h`
+    : bt.state === 'discharging' ? `<span class="dot warn"></span>no, ${bt.rate.toFixed(0)} %/h`
+    : '<span class="dot"></span>no (holding)';
   $('headset').textContent = s.headset || (s.connected ? 'connected' : 'not connected');
   $('hpstate').innerHTML = s.connected
     ? `<span class="dot ${s.paused ? 'warn' : 'good'}"></span>${s.paused ? 'paused' : 'playing'}`
