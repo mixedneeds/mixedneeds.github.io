@@ -179,6 +179,17 @@
     </div>
   </section>
 
+  <details class="card" id="devlog-card">
+    <summary>Device log</summary>
+    <div class="row" style="margin-top:8px;align-items:center">
+      <button data-keys="&amp;" class="primary">Read log from the board</button>
+      <button id="devlog-copy">Copy</button>
+      <span class="grow"></span>
+    </div>
+    <div id="devlog" class="note" style="font-family:ui-monospace,monospace;white-space:pre-wrap;max-height:320px;overflow:auto;padding:8px">Press Read to load it.</div>
+    <div class="note">The board keeps its last 96 events: connections, codec, pairing, dropouts, LDAC rate, battery, resets and crashes. It survives a crash or reboot, not unplugging with no battery. "b7" is the boot number, so a lower number than the newest means the event happened before a reset; the time is since that boot.</div>
+  </details>
+
   <details class="card">
     <summary>Audio cues</summary>
     <div class="label">How much the player says</div>
@@ -251,7 +262,12 @@ const EVENTS = [
 
 function addEvent(tag, text, t) { st.events = [{t, tag, text}, ...st.events].slice(0, 40); }
 
+let devlog = [];
 function parseLine(line, t) {
+  if (line.startsWith('[log] begin')) { devlog = [line.slice(6)]; return; }
+  if (line.startsWith('[log] end')) { const d = $('devlog'); if (d) { d.textContent = devlog.join('\n'); d.scrollTop = d.scrollHeight; } return; }
+  if (line.startsWith('[log] ')) { devlog.push(line.slice(6)); return; }
+  if (line.startsWith('[ev] ') && devlog.length) { devlog.push('now ' + line.slice(5)); const d = $('devlog'); if (d) d.textContent = devlog.join('\n'); }
   const s = st;
   let m;
   if ((m = line.match(/Connected:\s+(.+?)\s+\((\w[\w ]*)\)/)))
@@ -392,6 +408,7 @@ async function pollServer() {
 }
 
 // ---- controls ----
+$('devlog-copy').addEventListener('click', () => navigator.clipboard.writeText($('devlog').textContent));
 $('bleBtn').addEventListener('click', () => { if (ble) ble.dev.gatt.disconnect(); else bleConnect(); });
 
 document.addEventListener('click', async e => {
